@@ -1,0 +1,1 @@
+Drop the contents of the authorized production `dist/` build in this folder, preserving the folder structure. The finished bundle must contain `assets/www/index.html` plus its referenced assets. This placeholder file is ignored by the app; until index.html is added, the app opens the online game. Get redistribution permission before bundling upstream code/artwork.
