@@ -16,9 +16,11 @@ import android.widget.ProgressBar;
 import android.widget.Toast;
 
 public class MainActivity extends Activity {
-    private static final String GAME_URL = "https://coc.teozeng.dev";
+    private static final String ONLINE_URL = "https://coc.teozeng.dev";
     private WebView webView;
     private ProgressBar progressBar;
+    private LocalAssetServer localServer;
+    private boolean usingLocalBundle;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -29,20 +31,31 @@ public class MainActivity extends Activity {
         progressBar = findViewById(R.id.loading_progress);
         configureWebView();
 
-        if (savedInstanceState == null) {
-            webView.loadUrl(GAME_URL);
-        } else {
-            webView.restoreState(savedInstanceState);
-            if (webView.getUrl() == null) {
-                webView.loadUrl(GAME_URL);
+        if (savedInstanceState != null && webView.restoreState(savedInstanceState) != null) return;
+        openGame();
+    }
+
+    private void openGame() {
+        localServer = new LocalAssetServer(getAssets());
+        if (localServer.hasWebBundle()) {
+            try {
+                localServer.start();
+                usingLocalBundle = true;
+                webView.loadUrl(LocalAssetServer.BASE_URL);
+                return;
+            } catch (Exception e) {
+                localServer.stop();
+                Toast.makeText(this, "Local game files could not start; opening online version.", Toast.LENGTH_LONG).show();
             }
         }
+        usingLocalBundle = false;
+        webView.loadUrl(ONLINE_URL);
     }
 
     private void configureWebView() {
         WebSettings settings = webView.getSettings();
-        settings.setJavaScriptEnabled(true); // Phaser game requires JavaScript.
-        settings.setDomStorageEnabled(true); // Keeps game saves in WebView storage.
+        settings.setJavaScriptEnabled(true);
+        settings.setDomStorageEnabled(true);
         settings.setDatabaseEnabled(true);
         settings.setLoadsImagesAutomatically(true);
         settings.setMediaPlaybackRequiresUserGesture(false);
@@ -66,13 +79,13 @@ public class MainActivity extends Activity {
         webView.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
-                return handleUrl(request.getUrl().toString());
+                return handleUrl(request.getUrl());
             }
 
             @SuppressWarnings("deprecation")
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, String url) {
-                return handleUrl(url);
+                return handleUrl(Uri.parse(url));
             }
 
             @Override
@@ -88,18 +101,18 @@ public class MainActivity extends Activity {
         });
     }
 
-    private boolean handleUrl(String url) {
-        Uri uri = Uri.parse(url);
+    private boolean handleUrl(Uri uri) {
         String scheme = uri.getScheme();
-        if ("https".equalsIgnoreCase(scheme) || "http".equalsIgnoreCase(scheme)) {
-            // Keep game navigation in the WebView. The app itself starts on HTTPS.
+        String host = uri.getHost();
+        if ("http".equalsIgnoreCase(scheme) && usingLocalBundle &&
+                ("127.0.0.1".equals(host) || "localhost".equals(host))) {
             return false;
         }
-
-        // Open supported external schemes (for example mailto:) outside the game.
+        if ("https".equalsIgnoreCase(scheme) && "coc.teozeng.dev".equalsIgnoreCase(host)) {
+            return false;
+        }
         try {
-            Intent intent = new Intent(Intent.ACTION_VIEW, uri);
-            startActivity(intent);
+            startActivity(new Intent(Intent.ACTION_VIEW, uri));
         } catch (Exception ignored) {
             Toast.makeText(this, "No app can open this link", Toast.LENGTH_SHORT).show();
         }
@@ -108,19 +121,14 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onSaveInstanceState(Bundle outState) {
-        if (webView != null) {
-            webView.saveState(outState);
-        }
+        if (webView != null) webView.saveState(outState);
         super.onSaveInstanceState(outState);
     }
 
     @Override
     public void onBackPressed() {
-        if (webView != null && webView.canGoBack()) {
-            webView.goBack();
-        } else {
-            super.onBackPressed();
-        }
+        if (webView != null && webView.canGoBack()) webView.goBack();
+        else super.onBackPressed();
     }
 
     @Override
@@ -150,6 +158,7 @@ public class MainActivity extends Activity {
             webView.destroy();
             webView = null;
         }
+        if (localServer != null) localServer.stop();
         super.onDestroy();
     }
 }
