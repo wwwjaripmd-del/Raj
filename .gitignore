@@ -1,0 +1,7 @@
+# Local Android build outputs and machine-specific SDK configuration
+local.properties
+*.apk
+*.ap_
+*.dex
+bin/
+gen/

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project name="Raj" default="help">
+    <property file="local.properties" />
+    <property file="ant.properties" />
+    <loadproperties srcFile="project.properties" />
+    <fail unless="sdk.dir" message="Please configure sdk.dir in local.properties or open this project in AIDE." />
+    <import file="${sdk.dir}/tools/ant/build.xml" />
+</project>
